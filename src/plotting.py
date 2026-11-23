@@ -330,7 +330,7 @@ def plot_roots_with_unit_circle(roots, f_name):
 def plot_contribution_from_roots(rradius, rangle, bradius, bangle, lags, f_name):
     """
     Plots the contribution of a pair of complex conjugate roots
-    or a real root (indicated by rangle and bangle equal 0)
+    or a real root (indicated by rangle equal to a multiple of pi)
     to the autocovariance over a series of lags.
 
     Parameters:
@@ -339,7 +339,7 @@ def plot_contribution_from_roots(rradius, rangle, bradius, bangle, lags, f_name)
             or of the real root.
         rangle (float) [radians]:
             The angle associated with the conjugate roots,
-            if the root is real, this is 0.
+            if the root is real, this is 0 or +/-pi.
         bradius (float):
             The radius of the coefficient in the solution
             to a difference Yule-Walker equation associated with the root(s).
@@ -352,15 +352,12 @@ def plot_contribution_from_roots(rradius, rangle, bradius, bangle, lags, f_name)
         fname (string):
             Name of the file to save the plot in.
     """
-    # For a real root: rangle is 0 or pi, and bangle must be 0
-    if (rangle in [0, np.pi]) and (bangle != 0):
-        raise ValueError("For a real root (rangle = 0 or pi), bangle must be 0.")
-
-    # For a complex-conjugate root pair: rangle not in [0, pi], so bangle must be nonzero
-    elif (rangle not in [0, np.pi]) and (bangle == 0):
-        raise ValueError("For complex roots, bangle must be nonzero.")
+    # Real roots have real coefficients, allowing either sign and rounding error.
+    is_real_root = np.isclose(np.sin(rangle), 0, atol=1e-12)
+    if is_real_root and not np.isclose(np.sin(bangle), 0, atol=1e-12):
+        raise ValueError("For a real root, the coefficient must be real (bangle = 0 or +/-pi).")
     
-    if rangle in [0, np.pi]:
+    if is_real_root:
         ampl_scaling = 1
         roots_str = " ".join([str(np.round(cmath.rect(rradius, rangle), 3))])
     else:
