@@ -1,6 +1,10 @@
-import numpy as np
+"""Stable identifiers and JSON serialization for polynomial roots."""
+
 from hashlib import blake2b
 import json
+
+import numpy as np
+
 
 def get_roots_hash_blake2b(roots, precision = 6, digest_size = 16):
     """
@@ -32,6 +36,7 @@ def get_roots_hash_blake2b(roots, precision = 6, digest_size = 16):
     hash_object = blake2b(hash_input.encode('utf-8'), digest_size = digest_size)
     return hash_object.hexdigest()
 
+
 def serialize_roots(roots):
     """
     Serialize a list of complex roots into a JSON string.
@@ -49,6 +54,7 @@ def serialize_roots(roots):
     """
     sorted_roots = np.sort_complex(np.array(roots))
     return json.dumps([{'real': r.real, 'imag': r.imag} for r in sorted_roots])
+
 
 def as_complex(dct):
     """
