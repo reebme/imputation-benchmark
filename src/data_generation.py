@@ -64,6 +64,9 @@ def equicorr_mvn(
 
     return X, mu, Sigma
 
+def col_nanmean(X: np.ndarray):
+    row_nan_mask = np.isnan(X).any(axis=1)
+    return np.mean(X[~row_nan_mask], axis=0)
 
 def nancov(X: np.ndarray):
     row_nan_mask = np.isnan(X).any(axis=1)
