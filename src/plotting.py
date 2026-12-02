@@ -266,7 +266,7 @@ def plot_transformed_imputations(
 
         fig.suptitle(fig_name)
 
-        sf_name = f"{transform_name}_2D_Gaussian_imputations"
+        sf_name = f"{transform_name}_2D_Gaussian_imputations_{color_scheme}_"
         sf_name_svg = sf_name + ".svg"
         fig.savefig(plot_folder / sf_name_svg)
         sf_name_png = sf_name + ".png"
