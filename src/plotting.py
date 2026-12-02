@@ -1,10 +1,11 @@
 """Plotting helpers for autoregressive roots and imputation demonstrations."""
 
 import cmath
-from typing import Optional
+from typing import Literal, Optional
 
 import numpy as np
 import matplotlib.pyplot as plt
+from matplotlib import colormaps
 from matplotlib.lines import Line2D
 from matplotlib.cm import ScalarMappable
 from matplotlib.font_manager import FontProperties
@@ -401,3 +402,264 @@ def plot_contribution_from_roots(rradius, rangle, bradius, bangle, lags, f_name)
     plt.savefig(f_name, bbox_inches='tight')
 
     plt.show()
+
+
+def scatter_2D_datasets(
+    datasets,
+    titles = None,
+    colorscheme: Literal["highlight", "smooth"] | None = None,
+    row_set = None, # for highlight
+    reference_ds = None, # the reference dataset name for smooth
+    reference_col = None, # the reference column for smooth
+    color_map = "Spectral",
+    plot_folder = None,
+):
+    if colorscheme == "highlight" and (row_set is None or len(row_set) == 0):
+        raise ValueError("For `highlight` colorscheme, non empty row_set must be provided.")
+
+    if colorscheme == "smooth" and reference_ds is None:
+        raise ValueError("Empty reference dataset provided for `smooth` colorscheme.")
+
+    if colorscheme == "smooth" and reference_ds not in set(datasets.keys()):
+        raise ValueError(f"Invalid reference dataset name provided: {reference_ds}")
+
+    if colorscheme == "smooth" and (reference_col is None or reference_col not in [0, 1]):
+        raise ValueError(f"Invalid reference column provided: {reference_col}")
+    
+    if len(datasets) != len(titles):
+        raise ValueError(f"{len(titles)} given for {len(datasets)} datasets.")
+
+    if set(datasets.keys()) != set(titles.keys()):
+        raise ValueError("The keys of titles do not match the keys of datasets.")
+
+    if titles is None:
+        titles = {name: name for name in datasets}
+    
+    # panels configuration
+    
+    no_datasets = len(datasets)
+    if no_datasets <= 3:
+        no_plot_rows = 1
+        no_plot_cols = no_datasets
+    elif no_datasets == 4:
+        no_plot_rows = 2
+        no_plot_cols = 2
+    else:
+        no_plot_rows = int(np.ceil(no_datasets / 3))
+        no_plot_cols = 3
+
+    # figure size
+    panel_side = 5
+    header_height = 1
+    
+    fig_width = no_plot_cols * panel_side
+    fig_height = no_plot_rows * panel_side + header_height
+
+    RC_CONTEXT = {
+        "lines.markersize": 3,
+        "axes.edgecolor": "grey",
+        "xtick.color": "grey",
+        "ytick.color": "grey",
+        "font.size": 20,
+        "axes.titlesize": 22,
+    }
+
+    with plt.rc_context(RC_CONTEXT):
+        fig = plt.figure(
+            figsize=(fig_width, fig_height),
+            layout="constrained",
+            # facecolor="lightgrey"
+        )
+        # 2 rows, 1 column
+        outer = fig.add_gridspec(
+            2, 1,
+            hspace=0,
+            height_ratios=[header_height, fig_height - header_height]
+        )
+
+        top = fig.add_subfigure(outer[0, 0])
+        bottom = fig.add_subfigure(outer[1, 0])
+        
+        gs = bottom.add_gridspec(no_plot_rows, no_plot_cols, wspace=0, hspace=0)
+        axs = gs.subplots(sharex=True, sharey=True, squeeze=False)
+    
+        # make unnecesary plots invisible
+        if no_datasets > 1:
+            no_inv = no_plot_rows * no_plot_cols - no_datasets
+            for ax in axs.flatten()[::-1][:no_inv]:
+                ax.set_visible(False)
+        
+        if colorscheme == "smooth":
+            '''
+            if row_set is not None:
+                ref_col = datasets[reference_ds][row_set, reference_col]
+            else:
+                ref_col = datasets[reference_ds][:, reference_col]
+            ref_min = np.quantile(ref_col, 0.02)
+            ref_max = np.quantile(ref_col, 0.98)
+            norm = plt.Normalize(ref_min, ref_max)
+            '''
+            ref_col = datasets[reference_ds][:, reference_col]
+            ref_min = np.quantile(ref_col, 0.02)
+            ref_max = np.quantile(ref_col, 0.98)
+            norm = plt.Normalize(ref_min, ref_max)
+            if row_set is not None:
+                ref_col = datasets[reference_ds][row_set, reference_col]
+
+        def cs_scatter_ds(ax, ds, colorscheme, row_set, color_map):
+            if row_set is not None:
+                row_mask = np.zeros(ds.shape[0], dtype=bool)
+                row_mask[row_set] = True
+            else:
+                row_mask = None
+            if colorscheme == "highlight":
+                ax.scatter(*ds[~row_mask].T, color="lightgrey", label = "Observed rows")
+                ax.scatter(*ds[row_mask].T, color="darkorange", label = "Rows with a missing coordinate")
+            elif colorscheme == "smooth":
+                if row_mask is not None:
+                    ax.scatter(*ds[~row_mask].T, color="lightgrey", alpha=0.4)
+                    ax.scatter(*ds[row_mask].T, cmap=color_map, c=ref_col, norm=norm)
+                else:
+                    ax.scatter(*ds.T, cmap=color_map, c=ref_col, norm=norm)
+            elif colorscheme is None:
+                ax.scatter(*ds.T, color="darkblue")
+                
+        for ax, (name, ds) in zip(axs.flatten(), datasets.items()):
+            cs_scatter_ds(ax, ds, colorscheme, row_set, color_map)
+            
+            ax.set_title(titles[name])
+
+            ax_labels = [r"$X_1$", r"$X_2$"]
+                
+            ax.set_xlabel(ax_labels[0])
+            ax.set_ylabel(ax_labels[1])
+            # keep only the edge labels
+            ax.label_outer()
+    
+            # make the subplots square
+            # ax.set_box_aspect(1)
+        
+        if colorscheme == "highlight":
+            handles, labels = axs[0, 0].get_legend_handles_labels()
+            top.legend(handles, labels, loc="center", ncols=2, frameon=False)
+        elif colorscheme == "smooth":
+            sm = plt.cm.ScalarMappable(norm=norm, cmap=color_map)
+            # [left, bottom, width, height], as fractions of the top subfigure
+            bar_ax = top.add_axes([0.1, 0.60, 0.4, 0.15])
+            cbar = top.colorbar(sm, cax=bar_ax, location="bottom")
+            cbar.ax.text(
+                1.05, 0.5,
+                rf"true $X_{{{reference_col + 1}}}$",
+                transform=cbar.ax.transAxes,
+                ha="left", va="center",
+            )
+
+        # fit figure size so each axes is panel_side x panel_side inches
+        for _ in range(2):
+            fig.draw_without_rendering()
+            bb = axs[0, 0].get_window_extent()
+            w_ax, h_ax = bb.width / fig.dpi, bb.height / fig.dpi
+            W, H = fig.get_size_inches()
+            W_new = no_plot_cols * panel_side + (W - no_plot_cols * w_ax)
+            H_new = no_plot_rows * panel_side + (H - no_plot_rows * h_ax)
+            outer.set_height_ratios([header_height, H_new - header_height])
+            fig.set_size_inches(W_new, H_new)
+            
+        if plot_folder is not None:
+            fname = (
+                f"datasets_{colorscheme}"
+                if colorscheme is not None 
+                else "datasets"
+            )
+            if colorscheme == "smooth":
+                fname += f"_{color_map}"
+                if row_set is not None:
+                    fname += "_imputed_rows"
+            fig.savefig(plot_folder / (fname + ".png"), dpi=200, bbox_inches="tight")
+    
+        return fig, axs
+
+
+def plot_with_curves_errorbars(
+    ax,
+    data,
+    data_col,
+    legend_handles=None,
+    offset=0.005,
+    x_label=None,
+    y_label=None,
+    curves=None,
+    **curve_kwargs
+):
+    markers = ["o", "^", "s"]
+    imp_markers = dict(zip(data_col, markers))
+
+    cm = "managua"
+    cm_points=np.linspace(0.25, 0.75, len(data_col))
+    colors = colormaps[cm](cm_points)
+    imp_colors = dict(zip(data_col, colors))
+
+    up = int(np.ceil(len(data_col)/3))
+    offsets = [[-i*offset, i*offset]  if i > 0 else [0] for i in range(up + 1)]
+    offsets = [item for in_list in offsets for item in in_list]
+    imp_offsets = dict(zip(data_col, offsets))
+
+    # curve x axis
+    x_min = data.index.min()
+    x_max = data.index.max()
+    x_axis = np.linspace(x_min, x_max, 300)
+    x_axis_name = data.index.name
+    
+    for col in data_col:
+        plot_data = data[col]
+        data_mean = plot_data["mean"]
+        ax.errorbar(
+            data.index + imp_offsets[col],
+            data_mean,
+            yerr=[data_mean - plot_data["q05"], plot_data["q95"] - data_mean],
+            fmt=imp_markers[col],
+            label=legend_handles[col] if legend_handles is not None else None,
+            color=imp_colors[col],
+            markersize=4,
+            elinewidth=0.5
+        )
+        if curves is not None:
+            curve = curves[col]
+            y_curve = [curve(**{x_axis_name: x}, **curve_kwargs) for x in x_axis]
+            ax.plot(
+                x_axis,
+                y_curve,
+                color=imp_colors[col],
+                ls="--",
+                lw=0.8,
+                #alpha=0.8
+            )
+
+    n_ticks = len(data.index)
+    if n_ticks >= 20:
+        step = 4
+    elif n_ticks >= 15:
+        step = 3
+    elif n_ticks >= 10:
+        step=2
+    else:
+        step=1
+    ax.set_xticks(data.index[::step])
+
+    if x_label is not None:
+        ax.set_xlabel(x_label)
+    if y_label is not None:
+        ax.set_ylabel(y_label)
+    
+    if legend_handles is not None:
+        ax.legend(
+            frameon=False,
+            #loc="lower left"
+        )
+    
+    ax.set_axisbelow(True)
+    ax.grid(True, axis="y", color="0.9", linewidth=0.4)
+
+
+    for spine in ["top", "right"]:
+        ax.spines[spine].set_visible(False)
