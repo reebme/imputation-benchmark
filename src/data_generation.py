@@ -158,7 +158,8 @@ def coord_cond_distr(
 def apply_mcar(
     X: np.ndarray,
     cols: list[int], # or other iterable?
-    p: float,
+    p: Optional[float]=None,
+    n_missing: Optional[int] = None,
     rng: Optional[np.random.Generator] = None
 ):
     """
@@ -173,8 +174,13 @@ def apply_mcar(
     
     rng = np.random.default_rng() if rng is None else rng
 
-    missing_rows = rng.binomial(1, p, X.shape[0]).astype(bool)
-    missing_rows_idx = np.flatnonzero(missing_rows)
+    if p is not None:
+        missing_rows = rng.binomial(1, p, X.shape[0]).astype(bool)
+        missing_rows_idx = np.flatnonzero(missing_rows)
+    elif n_missing is not None:
+        missing_rows_idx = np.sort(rng.choice(X.shape[0], size=n_missing, replace=False))
+    else:
+        raise ValueError("Either p or n_missing has to be provided.")
     
     X_mcar[np.ix_(missing_rows_idx, cols)] = np.nan
 
