@@ -12,7 +12,7 @@ from .data_generation import (
     coord_cond_distr,
 )
 from .metrics import MSE, RMSE
-
+from .plotting import align_vector_directions
 
 def run_imputation_experiment(T, n, d, rho, sigmas, p, missing_cols_idx):
     # imputation names
@@ -82,6 +82,8 @@ def run_imputation_experiment(T, n, d, rho, sigmas, p, missing_cols_idx):
 
         ### calculate ###
 
+        true_eigvals, true_eigvecs = np.linalg.eigh(Sigma_X)
+
         res = {}
         for imp, ds in datasets.items():
             res[RMSE_columns[imp]] = RMSE(X[missing_grid], ds[missing_grid])
@@ -89,12 +91,12 @@ def run_imputation_experiment(T, n, d, rho, sigmas, p, missing_cols_idx):
             ds_cov = nancov(ds)
             res[cov_columns[imp]] = ds_cov
             res[eigvals_cols[imp]], res[eigvecs_cols[imp]] = np.linalg.eigh(ds_cov)
+            # align vector directions with the true eigenvalues
+            res[eigvecs_cols[imp]] = align_vector_directions(true_eigvecs, res[eigvecs_cols[imp]])
 
             ss_ds_cov = nancov(StandardScaler().fit_transform(ds))
             res[ss_cov_columns[imp]] = ss_ds_cov
-            res[ss_eigvals_cols[imp]], res[ss_eigvecs_cols[imp]] = np.linalg.eigh(
-                ss_ds_cov
-            )
+            res[ss_eigvals_cols[imp]], res[ss_eigvecs_cols[imp]] = np.linalg.eigh(ss_ds_cov)
 
         rows.append(res)
 
@@ -102,8 +104,8 @@ def run_imputation_experiment(T, n, d, rho, sigmas, p, missing_cols_idx):
         RMSE_columns, cov_columns, ss_cov_columns,
         eigvals_cols, eigvecs_cols, ss_eigvals_cols, ss_eigvecs_cols,
     )
-
     cols = [name for group in column_groups for name in group.values()]
+    
     results = pd.DataFrame(rows, columns=cols)
     results.drop(columns=["RMSE_truth"], inplace=True)
 

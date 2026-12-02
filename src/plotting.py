@@ -178,7 +178,7 @@ def plot_transformed_imputations(
 
         # the legend
                 
-        colormap = "Spectral"
+        colormap = "OrPu"
         # colormap = "coolwarm"
         # colormap = "twilight_shifted"
         # colormap = "terrain"
@@ -522,7 +522,7 @@ def scatter_2D_datasets(
                 else:
                     ax.scatter(*ds.T, cmap=color_map, c=ref_col, norm=norm)
             elif colorscheme is None:
-                ax.scatter(*ds.T, color="darkblue")
+                ax.scatter(*ds.T, color="lightgrey", alpha=0.5)
                 
         for ax, (name, ds) in zip(axs.flatten(), datasets.items()):
             cs_scatter_ds(ax, ds, colorscheme, row_set, color_map)
